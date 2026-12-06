@@ -306,6 +306,29 @@ const sendGame = (req, res) => {
 app.get('/', sendGame);
 app.get('/' + HTML_FILE, sendGame);
 
+/* ---------- 봉인 파악 검증 (서버 측) ----------
+   아르카 힌트 요청(json_schema 이름 escape_mate_hint)은 봉인이 "파악된" 상태일 때만 OpenAI 로 보냅니다.
+   - puzzleIdentification.state 가 PUZZLE_IDENTIFIED / HINT_READY
+   - activeExamId 가 실제 봉인(1~3)이고 identifiedPuzzleId 와 같음
+   - 확정된 물건이 함께 오면 그 물건이 같은 봉인으로 매칭되었을 것 (matchedExamId === activeExamId)
+   카메라 분석 자체는 브라우저에서 이루어지므로, 서버는 요청에 담긴 파악 상태와 일관성을 검증합니다. */
+const PUZZLE_IDS = [1, 2, 3];
+const HINTABLE = ['PUZZLE_IDENTIFIED', 'HINT_READY'];
+function checkHintRequest(body) {
+  let req; try { req = JSON.parse(body.toString('utf8')); } catch { return { ok: true }; }
+  if (!req || !req.text || !req.text.format || req.text.format.name !== 'escape_mate_hint') return { ok: true };
+  const deny = message => ({ ok: false, message });
+  try {
+    const raw = String(req.input?.[0]?.content?.find(c => c.type === 'input_text')?.text || '');
+    const ctx = JSON.parse(raw.slice(raw.indexOf('{')));
+    const pi = ctx.puzzleIdentification || {};
+    if (!HINTABLE.includes(pi.state)) return deny('아직 어떤 봉인의 단서인지 확인되지 않아 힌트를 만들 수 없어요.');
+    if (!PUZZLE_IDS.includes(ctx.activeExamId) || pi.identifiedPuzzleId !== ctx.activeExamId) return deny('파악된 봉인 정보가 올바르지 않아요.');
+    if (ctx.confirmedObject && ctx.confirmedObject.matchedExamId !== ctx.activeExamId) return deny('지금 비춘 물건은 파악된 봉인과 연결되지 않아요.');
+    return { ok: true };
+  } catch { return deny('힌트 요청 형식을 확인할 수 없어요.'); }
+}
+
 /* ---------- OpenAI 중계 (키는 서버에만) ---------- */
 const OPENAI_BASE = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');   // 테스트용으로만 바꿉니다
 const openaiError = (status, code, message) => ({ status, body: { error: { code, type: code, message } } });
@@ -321,6 +344,8 @@ app.all('/api/openai/*', requireAuth, express.raw({ type: () => true, limit: '25
   if (sub === 'responses') { try { model = JSON.parse(body.toString('utf8')).model; } catch { return fail(openaiError(400, 'bad_json', '요청 형식이 올바르지 않아요.')); } }
   if (sub === 'audio/transcriptions') { const m = body.toString('latin1').match(/name="model"\r\n\r\n([^\r\n]+)/); model = m && m[1]; }
   if (sub.startsWith('models/')) model = decodeURIComponent(sub.slice(7));
+  // Hint requests (ARCA's hint schema) are only relayed once a seal has been identified from a confirmed object.
+  if (sub === 'responses') { const v = checkHintRequest(body); if (!v.ok) return fail(openaiError(409, 'puzzle_not_identified', v.message)); }
   if (!CFG.openaiModels.includes(model)) return fail(openaiError(403, 'model_not_allowed', `서버에서 허용하지 않은 모델이에요 (${model}). Render 환경변수 OPENAI_ALLOWED_MODELS 를 확인해 주세요.`));
   if (rateLimited('oa:' + req.sid, CFG.openaiPerMinute) || rateLimited('oaip:' + req.ip, CFG.openaiPerMinute * 2)) return fail(openaiError(429, 'rate_limited', '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'));
   if (!sub.startsWith('models/')) {

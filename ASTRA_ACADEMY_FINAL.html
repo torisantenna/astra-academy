@@ -5051,24 +5051,33 @@ function showArcaLink(text, sub) { el.arcaLinkText.textContent = text; el.arcaLi
 function hideArcaLink() { el.arcaLink.classList.remove('show'); }
 const MEDIA_TEXT = { granted: '허용됨', denied: '거부됨', unavailable: '장치 없음', insecure: 'HTTPS 필요', unsupported: '미지원', skipped: '시연 모드에서 생략', unknown: '확인 안 됨' };
 
-async function startExam(saved) {
+/** direct = entered straight from the /login onboarding: no staging screen and no up-front permission prompts.
+    The camera is requested when "탐지경 활성화" is tapped, the microphone on the first long-press of the orb
+    (both existing code paths), so every prompt follows a real tap as browsers require. */
+async function startExam(saved, { direct = false } = {}) {
+  if (game.phase === 'connecting' || game.phase === 'playing') return;      // never initialise twice
   const epoch = ++game.epoch;
   setPhase('connecting');
-  renderObjective();
-  setRadio('idle', { text: '탐지경을 깨우는 중이에요.' });
-  setArcaState('', ['탐지경과 연결하고 있어요', 'busy']);
-  setAi({ question: '', answer: '아스트라 탐지경을 깨우고 있어요. 카메라와 마이크 권한을 요청하면 허용해 주세요.', tag: '' });
-  showArcaLink('아스트라 탐지경 활성화 중…', 'CAMERA · MICROPHONE');
-  const media = await requestExamMedia({ wantCamera: settings.mode === 'live', wantMic: true });
-  if (epoch !== game.epoch) { media.video?.getTracks().forEach(t => t.stop()); media.audio?.getTracks().forEach(t => t.stop()); return; }
+  let media = { video: null, audio: null, camera: 'unknown', mic: 'unknown' };
+  if (!direct) {
+    renderObjective();
+    setRadio('idle', { text: '탐지경을 깨우는 중이에요.' });
+    setArcaState('', ['탐지경과 연결하고 있어요', 'busy']);
+    setAi({ question: '', answer: '아스트라 탐지경을 깨우고 있어요. 카메라와 마이크 권한을 요청하면 허용해 주세요.', tag: '' });
+    showArcaLink('아스트라 탐지경 활성화 중…', 'CAMERA · MICROPHONE');
+    media = await requestExamMedia({ wantCamera: settings.mode === 'live', wantMic: true });
+    if (epoch !== game.epoch) { media.video?.getTracks().forEach(t => t.stop()); media.audio?.getTracks().forEach(t => t.stop()); return; }
+  }
   game.media.camera = media.camera; game.media.mic = media.mic;
   renderToolStatus();
   if (media.audio) { attachMicStream(media.audio); setMicEnabled(false); }
-  // ARCA connection staging (short, then the exam starts even if a permission was refused)
-  showArcaLink(ARCA.linked, 'ARCA · RECORD SPIRIT LINKED');
-  await wait(1500);
-  if (epoch !== game.epoch) return;
-  hideArcaLink();
+  if (!direct) {
+    // ARCA connection staging (short, then the exam starts even if a permission was refused)
+    showArcaLink(ARCA.linked, 'ARCA · RECORD SPIRIT LINKED');
+    await wait(1500);
+    if (epoch !== game.epoch) return;
+    hideArcaLink();
+  }
   if (saved) Object.assign(game, { examIndex: saved.examIndex, puzzle: saved.puzzle ?? null, score: saved.score, solved: saved.solved.slice(), startedAt: saved.startedAt, finishedAt: 0 });
   else Object.assign(game, { startedAt: Date.now(), finishedAt: 0 });
   setPhase('playing');
@@ -5082,14 +5091,47 @@ async function startExam(saved) {
   if (media.video) { if (settings.mode === 'live') media.video.getTracks().forEach(t => t.stop()); else pendingVideo.stream = media.video; }
   updatePhotoButton();
   const problems = [];
-  if (media.camera !== 'granted' && media.camera !== 'skipped') problems.push(`탐지경 ${MEDIA_TEXT[media.camera]} · ‘사진 선택’으로도 단서를 비출 수 있어요.`);
-  if (media.mic !== 'granted') problems.push(`교신 ${MEDIA_TEXT[media.mic]} · 추천 질문으로 물어볼 수 있어요.`);
+  if (!direct && media.camera !== 'granted' && media.camera !== 'skipped') problems.push(`탐지경 ${MEDIA_TEXT[media.camera]} · ‘사진 선택’으로도 단서를 비출 수 있어요.`);
+  if (!direct && media.mic !== 'granted') problems.push(`교신 ${MEDIA_TEXT[media.mic]} · 추천 질문으로 물어볼 수 있어요.`);
   const seal = sealOf(EXAMS[game.examIndex].id);
   const opening = saved ? (game.puzzle === null ? '다시 연결되었어요, 견습 마법사님. 탐지경으로 단서를 계속 찾아볼까요?' : `다시 연결되었어요, 견습 마법사님. ${seal.title}의 봉인을 이어서 살펴봐요.`) : ARCA.firstLine;
   game.quietUntil = performance.now() + 14000;
   setAi({ question: '', answer: opening, tag: '' });          // first entry: this one line only
   if (problems.length) toast(problems.join(' '), 5200);
-  speak(opening, { revealText: false });
+  if (direct) speakWhenAllowed(opening); else speak(opening, { revealText: false });
+}
+
+/* ---------- Entry from the /login onboarding (no second onboarding, no second start button) ---------- */
+/** The deployed server relays OpenAI with its own key → nothing is left to configure, the exam starts right away. */
+function directEntryAvailable() { return server.reachable && (server.keyConfigured || server.openaiRelay); }
+/** Fresh exam after a new passcode entry; a reload of the game page resumes the running exam (same tab). */
+function enterExamDirectly({ fresh = null } = {}) {
+  if (game.phase !== 'intro') return;
+  const nav = performance.getEntriesByType?.('navigation')?.[0];
+  const reloaded = nav?.type === 'reload' || nav?.type === 'back_forward';
+  const isFresh = fresh ?? (!reloaded && /\/login(\?|$)/.test(document.referrer || ''));
+  if (isFresh) store.sdel('game');
+  if (settings.mode !== 'live') saveSetting('mode', 'live');     // the deployed exam always uses the real camera + AI
+  renderModeButtons();
+  if ($('#introDialog').open) $('#introDialog').close();
+  setTimeout(preloadDemoImages, 50);
+  startExam(isFresh ? null : resumableSave(), { direct: true });
+}
+/** ARCA's first line is shown at once. It is spoken at once when the browser allows sound; otherwise (e.g. iPad Safari,
+    which needs a tap on this page first) it is spoken on the first tap — unless that tap is the orb, which starts listening. */
+function speakWhenAllowed(line) {
+  const ctx = audioCtx();
+  if (audioUnlocked || (ctx && ctx.state === 'running')) { speak(line, { revealText: false }); return; }
+  const onFirstTap = event => {
+    document.removeEventListener('pointerdown', onFirstTap, true);
+    document.removeEventListener('keydown', onFirstTap, true);
+    unlockAudioOnce();
+    const onOrb = event.target?.closest?.('#pttButton, .orb-video-stage, .ptt');
+    if (onOrb || !game.running || busy.hint || radioState !== 'idle' || el.aiA.textContent.trim() !== line) return;
+    speak(line, { revealText: false });
+  };
+  document.addEventListener('pointerdown', onFirstTap, true);
+  document.addEventListener('keydown', onFirstTap, true);
 }
 
 function setupIntro() {
@@ -5167,16 +5209,14 @@ function setupIntro() {
     startExam(resumableSave());
   });
   $('#introDialog').addEventListener('cancel', e => e.preventDefault());
-  openIntro();
 }
-function openIntro() {
+/** Fallback only — when there is no server key to use (opened as a local file, or the server has no OPENAI_API_KEY).
+    connectionOnly: skip the old splash / story pages and show just mode, API key and "시험 시작하기". */
+function openIntro({ connectionOnly = false } = {}) {
   $('#introStart').textContent = '시험 시작하기';
   $('#introStart').disabled = false;
-  // Arrived from the story onboarding (/login): the story is not repeated — show only mode / connection + "시험 시작하기"
-  // (one tap is still needed so the browser allows sound and the camera/microphone prompts).
-  const fromOnboarding = /\/login(\?|$)/.test(document.referrer || '');
-  $('#introDialog').classList.toggle('splash-active', !fromOnboarding);
-  setupIntro.showPage?.(fromOnboarding ? document.querySelectorAll('.onboarding-page').length - 1 : 0);
+  $('#introDialog').classList.toggle('splash-active', !connectionOnly);
+  setupIntro.showPage?.(connectionOnly ? document.querySelectorAll('.onboarding-page').length - 1 : 0);
   renderModeButtons();
   requestAnimationFrame(() => { if (!$('#introDialog').open) $('#introDialog').showModal(); $('#introDialog').scrollTop = 0; setTimeout(() => { $('#introDialog').scrollTop = 0; }, 60); });
 }
@@ -5249,7 +5289,8 @@ function restartExam() {
   clearArcaHold();
   setRadio('idle');
   renderToolStatus();
-  openIntro();
+  if (directEntryAvailable()) { unlockAudioOnce(); enterExamDirectly({ fresh: true }); }
+  else openIntro({ connectionOnly: server.reachable });
 }
 
 function openAdmin() {
@@ -5459,6 +5500,8 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { pickA
   renderModeButtons();
   checkServer().then(() => {
     renderModeButtons();
+    if (directEntryAvailable()) enterExamDirectly();             // /login onboarding → passcode → game, nothing in between
+    else openIntro({ connectionOnly: server.reachable });       // no server key: the connection page is still needed
   });
   document.querySelectorAll('#introDialog [data-mode]').forEach(b => b.addEventListener('click', () => store.set('modeChosen', true)));
   window.escapeMate = { puzzleState, stateTrail, game, gameState, settings, recog, memory: () => memory, detectSubmission, showDemoScene, loadExam, askQuestion, submitAnswer, restartExam, timeUp, SEAL_CONFIG };

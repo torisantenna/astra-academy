@@ -72,6 +72,7 @@
   .ribbon { position: absolute; left: 50%; top: calc(var(--u) * -24); display: inline-flex; align-items: center; gap: calc(var(--u) * 14); max-width: 86%; padding: calc(var(--u) * 10) calc(var(--u) * 30); transform: translateX(-50%);
     border: calc(var(--u) * 2) solid rgba(226,170,92,.85); border-radius: 999px; background: linear-gradient(180deg, #3a2018, #1c0f14); color: #f0cf95; white-space: nowrap; overflow: hidden;
     font: 600 calc(var(--u) * 23) / 1 var(--serif-ko); box-shadow: 0 0 calc(var(--u) * 16) rgba(255,160,60,.2); }
+  .ribbon { display: none !important; } /* 말풍선 위 SCENE 리본은 모든 단계에서 숨김 (aria 이름 용도로만 유지) */
   .ribbon b { color: #ffd98f; font: 600 calc(var(--u) * 21) / 1 var(--serif-en); letter-spacing: .14em; }
   .ribbon i { width: calc(var(--u) * 6); height: calc(var(--u) * 6); border-radius: 50%; background: #e8b06a; }
   .dialog { transition: opacity .25s ease, transform .3s ease; }
@@ -80,6 +81,7 @@
     background: linear-gradient(180deg, #fff1cf 20%, #e9bf78 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); min-height: 1.32em; }
   .lines { margin: calc(var(--u) * 18) 0 0; color: #efe5d8; font: 500 calc(var(--u) * 36) / 1.55 var(--serif-ko); letter-spacing: -.01em; word-break: keep-all; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
   .lines span { display: block; min-height: 1.55em; }
+  .lines b { font-weight: 900; color: #ffd98f; text-shadow: 0 0 calc(var(--u) * 12) rgba(255,180,80,.35), 0 2px 4px rgba(0,0,0,.6); }
   .caret { display: inline-block; width: calc(var(--u) * 3); height: .95em; margin-left: calc(var(--u) * 4); vertical-align: -.1em; background: #f2c46d; animation: caret .9s steps(1) infinite; }
   .done .caret { display: none; }
   .tap-more { position: absolute; right: calc(var(--u) * 44); bottom: calc(var(--u) * 26); color: #e8b06a; font-size: calc(var(--u) * 26); opacity: 0; transition: opacity .3s; animation: nudge 1.2s ease-in-out infinite; }
@@ -167,6 +169,43 @@
   .next.glow svg.frame { animation: btnGlow 1.8s ease-in-out infinite; }
   .next:disabled { cursor: wait; filter: grayscale(.25) brightness(.85); }
   .next.wide .label { font-size: calc(var(--u) * 44); }
+
+  /* ---------- CONCEPT: 아르카가 나오기 전, 양피지에 적히는 컨셉 설명 (987 × 1594 기준) ---------- */
+  .concept { position: fixed; inset: 0; z-index: 40; display: none; background: #0a0609; opacity: 0; transition: opacity .9s ease; }
+  .concept-on .concept { display: block; }
+  .concept.show { opacity: 1; }
+  .concept.leave { opacity: 0; pointer-events: none; }
+  .concept-on .loader { opacity: 0; pointer-events: none; }
+  .concept-backdrop { position: absolute; inset: -6%; }
+  .concept-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) brightness(.4) saturate(1.1); transform: scale(1.08); }
+  .concept-stage { isolation: isolate; --cw: min(100vw, calc(100vh * 987 / 1594)); --cu: calc(var(--cw) / 987); position: absolute; left: 50%; top: 50%; width: var(--cw); height: calc(var(--cw) * 1594 / 987); transform: translate(-50%, -50%); overflow: hidden; }
+  @supports (height: 100dvh) { .concept-stage { --cw: min(100vw, calc(100dvh * 987 / 1594)); } }
+  .concept-plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+  @media (min-aspect-ratio: 987/1594) { .concept-stage { -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); } }
+  .concept-text { position: absolute; z-index: 2; left: calc(var(--cu) * 158); width: calc(var(--cu) * 672); top: calc(var(--cu) * 572); margin: 0; color: #3b2412; text-align: center; word-break: keep-all;
+    font: 500 calc(var(--cu) * 26) / 1.78 var(--serif-ko); letter-spacing: -.01em; text-shadow: 0 0 calc(var(--cu) * 1) rgba(59,36,18,.35); }
+  .concept-text h1 { margin: 0 0 calc(var(--cu) * 22); color: #4a2a10; font: 700 calc(var(--cu) * 38) / 1.3 var(--serif-ko); letter-spacing: .02em; }
+  .concept-text p { margin: 0 0 calc(var(--cu) * 18); text-wrap: pretty; }
+  .concept-text b { font-weight: 800; color: #5a2c0c; }
+  .concept-text .sign { margin-top: calc(var(--cu) * 26); color: #6a4420; font-size: calc(var(--cu) * 23); letter-spacing: .08em; }
+  /* 아르카 장면과 같은 톤: 양피지는 살리고 주변 서재를 보랏빛·어둡게 */
+  .concept-plate { filter: brightness(.9) saturate(.9); }
+  /* 양피지 영역(구멍)만 남기고 바깥 서재를 보랏빛으로 눌러 줌 — 큰 그림자를 multiply 로 겹침 */
+  .concept-grade { position: absolute; left: calc(var(--cu) * 100); top: calc(var(--cu) * 215); width: calc(var(--cu) * 787); height: calc(var(--cu) * 1050); border-radius: calc(var(--cu) * 40); pointer-events: none; mix-blend-mode: multiply;
+    box-shadow: 0 0 calc(var(--cu) * 70) calc(var(--cu) * 2400) rgba(118,78,178,.92); }
+  .concept-glow { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(ellipse 30% 18% at 76% 9%, rgba(110,80,255,.26), transparent 70%), radial-gradient(ellipse 30% 18% at 24% 9%, rgba(110,80,255,.2), transparent 70%), radial-gradient(ellipse 60% 12% at 50% 92%, rgba(150,40,70,.18), transparent 70%); }
+  .concept-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 85% 70% at 50% 50%, transparent 55%, rgba(5,2,8,.6)); }
+  /* 버튼: 아르카 장면의 '다음' 버튼과 같은 금색 프레임 (이미지 속 버튼을 덮음) */
+  .concept-next { position: absolute; z-index: 3; left: calc(var(--cu) * 528); top: calc(var(--cu) * 1452); width: calc(var(--cu) * 392); height: calc(var(--cu) * 108); padding: 0; border: 0; background: none; cursor: pointer;
+    color: #3a2210; font: 800 calc(var(--cu) * 44) / 1 var(--serif-ko); letter-spacing: .02em; transition: filter .2s; -webkit-tap-highlight-color: transparent; }
+  .concept-next svg.frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 calc(var(--cu) * 8) calc(var(--cu) * 14) rgba(0,0,0,.55)); }
+  .concept-next .label { position: relative; display: inline-flex; align-items: center; gap: calc(var(--cu) * 16); text-shadow: 0 1px 0 rgba(255,240,210,.6); }
+  .concept-next .label svg { width: calc(var(--cu) * 23); height: calc(var(--cu) * 30); }
+  .concept-next:hover { filter: brightness(1.06); }
+  .concept-next:active { filter: brightness(.95); }
+  .concept-next:focus-visible { outline: calc(var(--cu) * 4) solid rgba(255,220,150,.9); outline-offset: calc(var(--cu) * 6); border-radius: calc(var(--cu) * 56); }
+  .concept.written .concept-next svg.frame { animation: conceptGlow 1.8s ease-in-out infinite; }
+  @keyframes conceptGlow { 50% { filter: drop-shadow(0 0 calc(var(--cu) * 24) rgba(255,200,110,.95)) drop-shadow(0 calc(var(--cu) * 8) calc(var(--cu) * 14) rgba(0,0,0,.55)); } }
 
   /* loader + reduced motion + fallbacks */
   .loader { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0a0609; color: #d9b989; font: 600 15px/1.4 var(--serif-ko); letter-spacing: .08em; transition: opacity .9s ease; }
@@ -266,14 +305,38 @@
         <linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d2"/><stop offset=".45" stop-color="#f6d79a"/><stop offset="1" stop-color="#d8a356"/></linearGradient>
         <linearGradient id="gEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c4"/><stop offset=".5" stop-color="#c88a3b"/><stop offset="1" stop-color="#8a5520"/></linearGradient>
       </defs>
+      <g id="nextFrame">
       <path d="M38 14 H410 Q428 14 434 30 L446 60 L434 90 Q428 106 410 106 H38 Q20 106 14 90 L2 60 L14 30 Q20 14 38 14 Z" fill="url(#gEdge)"/>
       <path d="M42 21 H406 Q420 21 425 34 L435 60 L425 86 Q420 99 406 99 H42 Q28 99 23 86 L13 60 L23 34 Q28 21 42 21 Z" fill="url(#gFill)"/>
       <path d="M48 28 H400 Q412 28 416 38 L424 60 L416 82 Q412 92 400 92 H48 Q36 92 32 82 L24 60 L32 38 Q36 28 48 28 Z" fill="none" stroke="#b47a35" stroke-opacity=".55" stroke-width="1.5"/>
       <g fill="#a86d2c" opacity=".85"><path d="M40 60 l10 -6 l14 6 l-14 6 z"/><path d="M408 60 l-10 -6 l-14 6 l14 6 z"/><circle cx="72" cy="60" r="2.4"/><circle cx="376" cy="60" r="2.4"/></g>
+      </g>
     </svg>
     <span class="label"><span id="nextText">다음</span><svg viewBox="0 0 26 34" aria-hidden="true"><path d="M7 5 L19 17 L7 29" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   </button>
 </main>
+
+<!-- CONCEPT: 아르카가 나오기 전, 양피지에 적히는 시험 소개 -->
+<section class="concept" id="concept" aria-labelledby="conceptTitle">
+  <div class="concept-backdrop" aria-hidden="true"><img src="assets/onboarding/onboarding-bg.webp" alt="" /></div>
+  <div class="concept-stage">
+    <img class="concept-plate" id="conceptImg" src="assets/onboarding/concept-scroll.webp" alt="" aria-hidden="true" />
+    <div class="concept-text" id="conceptText">
+      <h1 id="conceptTitle">견습 마법사님께</h1>
+      <p>아스트라 마법학교는 별의 기억을 기록하고 지켜 온 오래된 학교입니다. 정식 입학을 앞둔 당신에게 마지막 시험이 남아 있습니다.</p>
+      <p>오래전 봉인된 서신실에는 한 학생이 남긴 비밀이 잠들어 있습니다. 흩어진 단서를 모아 <b>세 개의 봉인</b>을 풀고 <b>입학 허가서</b>를 손에 넣으세요.</p>
+      <p>시험장에서는 학교의 기억을 지키는 정령이 당신을 기다리고 있습니다.</p>
+      <p class="sign">아스트라 마법학교 입학처</p>
+    </div>
+    <div class="concept-grade" aria-hidden="true"></div>
+    <div class="concept-glow" aria-hidden="true"></div>
+    <div class="concept-vignette" aria-hidden="true"></div>
+    <button class="concept-next" id="conceptNext" type="button">
+      <svg class="frame" viewBox="0 0 448 120" preserveAspectRatio="none" aria-hidden="true"><use href="#nextFrame" /></svg>
+      <span class="label">다음<svg viewBox="0 0 26 34" aria-hidden="true"><path d="M7 5 L19 17 L7 29" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </button>
+  </div>
+</section>
 
 <div class="loader" id="loader" role="status"><div><i></i>마력을 모으는 중…</div></div>
 
@@ -290,15 +353,34 @@
   /* ---------- Story ---------- */
   const SCENES = [
     { no: 'SCENE 01', title: '마법학교에 오신 것을 환영합니다',
-      lines: ['반가워요, 견습 마법사님!', '저는 아스트라의 기억을 지키는 아르카예요.', '수정구를 통해 시험을 안내해 드릴게요.'] },
+      lines: ['반가워요, 견습 마법사님!', '저는 아스트라의 기억을 지키는 **아르카**예요.', '저와는 **수정구**를 통해 연락할 수 있어요.', '지금부터 시험을 안내해 드릴게요.'] },
     { no: 'SCENE 02', title: '봉인된 마법의 시험',
       lines: ['아스트라의 입학 시험이 곧 시작돼요.', '45분 안에 공간에 숨겨진 단서를 발견하고,', '수수께끼를 풀어 봉인을 해제해야 해요.'] },
     { no: 'SCENE 03', title: '막히는 순간, 저를 불러 주세요',
-      lines: ['시험 중 어려운 단서를 발견한다면', '마법 렌즈로 대상을 비추고 제게 질문해 주세요.', '정답 대신 스스로 해결할 수 있는 힌트를 드릴게요.', '자, 이제 시험을 시작해 볼까요?'] }
+      lines: ['시험 중 어려운 단서를 발견한다면', '**마법 렌즈**로 대상을 비추고,', '**수정구**를 통해 제게 질문해 주세요.', '문제 해결에 도움을 줄 힌트를 드릴게요.', '자, 이제 시험을 시작해 볼까요?'] }
   ];
   const PASS = { no: 'FINAL SEAL', title: '시험장으로 향하는 마지막 봉인',
     lines: ['시험장으로 향하는 마지막 봉인이에요.', '전달받은 입장 암호를 입력해 주세요.'] };
 
+  /* '**굵게**' 표시를 떼어 내고 굵은 글자 범위를 따로 기억 (타이핑은 글자 수 기준) */
+  [...SCENES, PASS].forEach(spec => {
+    spec.bold = spec.lines.map(line => { const r = []; let out = '', on = -1; line.split('**').forEach((part, k) => { if (k % 2) r.push([out.length, out.length + part.length]); out += part; }); return r; });
+    spec.lines = spec.lines.map(line => line.split('**').join(''));
+  });
+  function richLine(text, shown, ranges = []) {
+    const frag = document.createDocumentFragment();
+    let pos = 0;
+    const cut = Math.min(shown, text.length);
+    const pts = [...new Set([0, cut, ...ranges.flat().filter(x => x < cut)])].sort((a, b) => a - b);
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = k + 1 < pts.length ? pts[k + 1] : cut;
+      if (b <= a) continue;
+      const bold = ranges.some(([x, y]) => a >= x && a < y);
+      const t = document.createTextNode(text.slice(a, b));
+      if (bold) { const el = document.createElement('b'); el.append(t); frag.append(el); } else frag.append(t);
+    }
+    return frag;
+  }
   const state = { scene: -1, typing: false, timer: 0, token: 0, pass: false, busy: false };
   const CHAR_MS = reduced ? 0 : 42, LINE_PAUSE = reduced ? 0 : 260;
 
@@ -324,7 +406,7 @@
       html.push(text.slice(0, shown));
     });
     headline.textContent = html[0];
-    lines.replaceChildren(...html.slice(1).map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+    lines.replaceChildren(...html.slice(1).map((t, k) => { const s = document.createElement('span'); s.append(richLine(spec.lines[k + 1], t.length, spec.bold && spec.bold[k + 1])); return s; }));
     if (upto !== Infinity) {
       const caret = document.createElement('i'); caret.className = 'caret';
       let target = html.findIndex((t, i) => t.length < spec.lines[i].length);
@@ -389,15 +471,28 @@
     fx.mode = 3;
     swapDialogue(PASS, () => { if (message) msg.textContent = message; });
   }
+  /* ---------- 게임으로 이동 ----------
+     서버(http)로 열면 '/', 파일을 직접 열면(file://) 같은 폴더의 ASTRA_ACADEMY_FINAL.html 로 갑니다.
+     ?from=onboarding 은 게임 화면이 예전 스플래시·스토리를 다시 보여 주지 않게 하는 표시예요. */
+  const isFile = location.protocol === 'file:';
+  const GAME_URL = (isFile ? 'ASTRA_ACADEMY_FINAL.html' : '/') + '?from=onboarding';
+  let needsPass = !isFile;
+  if (!isFile) fetch('/api/auth-mode', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d) needsPass = !!d.passwordRequired; }).catch(() => {});
+  function enterGame() {
+    state.busy = true; nextBtn.disabled = true;
+    try { document.cookie = 'astra_onboarded=1; path=/; SameSite=Lax'; } catch {}
+    flashOrb(); fx.burst && fx.burst();
+    setTimeout(() => location.replace(GAME_URL), reduced ? 0 : 650);
+  }
   function advance() {
     if (state.busy) return;
     if (state.pass) { if (state.typing) return finishTyping(PASS); return submit(); }
     if (state.typing) return finishTyping(SCENES[state.scene]);
-    if (state.scene < 2) goScene(state.scene + 1); else openPass();
+    if (state.scene < 2) goScene(state.scene + 1); else if (needsPass) openPass(); else enterGame();
   }
   nextBtn.addEventListener('click', advance);
   bubble.addEventListener('click', e => { if (state.pass || e.target.closest('form')) return; if (state.typing) finishTyping(SCENES[state.scene]); });
-  $('skip').addEventListener('click', () => { if (!state.pass) { clearTimeout(state.timer); state.token++; openPass(); } });
+  $('skip').addEventListener('click', () => { if (!state.pass) { clearTimeout(state.timer); state.token++; if (needsPass) openPass(); else enterGame(); } });
   document.addEventListener('keydown', e => {
     if (e.target === pw || e.target.closest('button') || !root.classList.contains('ready')) return;
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); advance(); }
@@ -413,8 +508,7 @@
       const d = await r.json().catch(() => ({}));
       if (r.ok) {
         msg.textContent = '봉인이 풀렸어요. 시험장으로 이동합니다…';
-        flashOrb(); fx.burst();
-        setTimeout(() => location.replace('/'), reduced ? 0 : 650);
+        enterGame();
         return;
       }
       msg.textContent = d.message || '입장하지 못했어요.';
@@ -497,13 +591,60 @@
     fallback($('plate'), 'no-bg'),
     fallback($('logoImg'), 'no-logo'),
     fallback($('ballImg'), 'no-ball'),
+    fallback($('conceptImg'), 'no-concept'),
     Promise.all(owlImgs.map(im => fallback(im, 'owl-part-missing'))).then(() => {
       if (root.classList.contains('owl-part-missing')) { root.classList.add('no-owl'); $('owlFallback').src = 'assets/arca-owl.webp'; }   // existing single-image ARCA
     })
   ];
-  let started = false;
+  /* ---------- CONCEPT: 양피지에 글이 위에서 아래로 번지듯 적힘 ---------- */
+  const concept = $('concept'), conceptText = $('conceptText');
+  const WRITE_MS = reduced ? 0 : 7000, FEATHER = 14;   // FEATHER: 번지는 경계의 두께(%)
+  const cs = { raf: 0, t0: 0, done: false, leaving: false };
+  function setInk(p) {
+    const edge = p * (100 + FEATHER);
+    const m = `linear-gradient(180deg, #000 ${(edge - FEATHER).toFixed(2)}%, transparent ${edge.toFixed(2)}%)`;
+    conceptText.style.webkitMaskImage = m; conceptText.style.maskImage = m;
+  }
+  function finishWriting() {
+    cancelAnimationFrame(cs.raf); cs.done = true;
+    conceptText.style.webkitMaskImage = conceptText.style.maskImage = 'none';
+    concept.classList.add('written');
+  }
+  function writeConcept(now) {
+    if (!cs.t0) cs.t0 = now;
+    const p = WRITE_MS ? Math.min(1, (now - cs.t0) / WRITE_MS) : 1;
+    setInk(p);
+    if (p >= 1) finishWriting(); else cs.raf = requestAnimationFrame(writeConcept);
+  }
+  function showConcept() {
+    root.classList.add('concept-on');
+    setInk(0);
+    requestAnimationFrame(() => concept.classList.add('show'));
+    setTimeout(() => { cs.raf = requestAnimationFrame(writeConcept); }, reduced ? 0 : 900);
+  }
+  function conceptNext() {
+    if (cs.leaving) return;
+    if (!cs.done) return finishWriting();             // 쓰는 중에 누르면 글을 바로 완성
+    cs.leaving = true;
+    concept.classList.add('leave');
+    setTimeout(() => { root.classList.remove('concept-on'); startStage(); }, reduced ? 0 : 850);
+  }
+  $('conceptNext').addEventListener('click', conceptNext);
+  conceptText.addEventListener('click', () => { if (!cs.done) finishWriting(); });
+  document.addEventListener('keydown', e => {
+    if (!root.classList.contains('concept-on') || cs.leaving) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); conceptNext(); }
+  });
+
+  let started = false, stageStarted = false;
   function start() {
     if (started) return; started = true;
+    const expired = /[?&]expired\b/.test(location.search);
+    if (expired || root.classList.contains('no-concept')) return startStage();
+    showConcept();
+  }
+  function startStage() {
+    if (stageStarted) return; stageStarted = true;
     sizeCanvases();
     root.classList.add('ready');
     setTimeout(() => root.classList.add('lit'), reduced ? 0 : 900);              // the ball lights up

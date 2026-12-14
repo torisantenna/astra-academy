@@ -286,9 +286,13 @@ app.get('/healthz', (req, res) => res.type('text').send('ok'));     // Render �
 app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: '1h' }));
 app.get('/login', (req, res) => {
   if (lockedOut()) return res.status(503).type('html').send('<meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">관리자가 Render 환경변수에 <b>APP_PASSWORD</b> 를 설정해야 접속할 수 있어요.</p>');
+  // 온보딩(login.html)은 비밀번호 유무와 상관없이 항상 서비스의 첫 화면입니다.
+  if (authEnabled() && readToken(req)) return res.redirect('/');
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'login.html'));
 });
+// login.html 이 입장 암호 단계를 보여 줄지 결정할 때 사용 (비밀번호가 없으면 스토리만 보고 바로 입장)
+app.get('/api/auth-mode', (req, res) => res.json({ passwordRequired: lockedOut() || authEnabled() }));
 app.post('/api/login', express.json({ limit: '4kb' }), (req, res) => {
   if (lockedOut()) return res.status(503).json({ error: 'app_password_missing', message: 'Render 환경변수에 APP_PASSWORD 를 설정해 주세요.' });
   if (!authEnabled()) return res.json({ ok: true });
@@ -300,6 +304,9 @@ app.post('/api/login', express.json({ limit: '4kb' }), (req, res) => {
 app.post('/api/logout', (req, res) => { res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`); res.json({ ok: true }); });
 const sendGame = (req, res) => {
   if (lockedOut() || (authEnabled() && !readToken(req))) return res.redirect('/login');
+  // 비밀번호 없이 실행할 때도 처음 들어오면 온보딩부터 보여 줍니다.
+  const onboarded = req.query.from === 'onboarding' || /(?:^|;\s*)astra_onboarded=1/.test(String(req.headers.cookie || ''));
+  if (!authEnabled() && !onboarded) return res.redirect('/login');
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, HTML_FILE));
 };
@@ -375,7 +382,7 @@ app.all('/api/openai/*', requireAuth, express.raw({ type: () => true, limit: '25
 });
 
 app.use(express.json({ limit: '32kb' }));
-app.use('/api', (req, res, next) => (req.path === '/login' || req.path === '/logout') ? next() : requireAuth(req, res, next));
+app.use('/api', (req, res, next) => (req.path === '/login' || req.path === '/logout' || req.path === '/auth-mode') ? next() : requireAuth(req, res, next));
 
 function voiceStatus() {
   const eff = effectiveSettings(currentModel);
